@@ -9,7 +9,11 @@ On GitHub: **Actions → Build test kernel → Run workflow**.
 
 On Linux (needs `git make gcc bc python3`):
 
-    kernel/build.sh work
+    kernel/build.sh work              # source as it is (32-bit binder)
+    kernel/build.sh work64 binder64   # experiment: 64-bit binder
+
+## 64-bit binder experiment
+See [docs/binder64.md](docs/binder64.md). It compiles, has not been run, and does not make LineageOS 24 work.
 
 ## Compare with your phone's kernel
 Needs `lz4` and [vmlinux-to-elf](https://github.com/marin-m/vmlinux-to-elf). Keep your `boot.bin` out of the repo.
