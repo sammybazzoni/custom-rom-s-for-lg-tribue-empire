@@ -1,0 +1,6 @@
+work/
+*.bin
+*.img
+/phone/
+/report/
+__pycache__/
