@@ -11,6 +11,10 @@ On Linux (needs `git make patch gcc bc python3` and openssl for module signing):
 
     kernel/build.sh work
 
+Experiment with 64-bit binder (see [docs/los24.md](docs/los24.md); it does not run LineageOS 24):
+
+    kernel/build.sh work los24
+
 The script rebuilds from LG's V19e source on the `lg-source` branch. Keep that branch.
 
 ## Compare with your phone's kernel
