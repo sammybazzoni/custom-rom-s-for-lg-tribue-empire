@@ -7,18 +7,14 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: ['', 'binder64']
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y bc
-      - run: kernel/build.sh "$RUNNER_TEMP/work" ${{ matrix.variant }}
+      - run: kernel/build.sh "$RUNNER_TEMP/work"
       - uses: actions/upload-artifact@v4
         with:
-          name: tribute-empire-test-kernel${{ matrix.variant }}-DO-NOT-FLASH
+          name: tribute-empire-test-kernel-DO-NOT-FLASH
           path: |
-            ${{ runner.temp }}/work/out/arch/arm/boot/zImage
+            ${{ runner.temp }}/work/out/arch/arm/boot/zImage-dtb
             ${{ runner.temp }}/work/out/.config
             ${{ runner.temp }}/work/out/System.map

@@ -1,0 +1,12 @@
+--- a/drivers/misc/mediatek/chargepump/dw8767_cv1/dw8767_driver.c	2026-11-29 21:25:31.405747011 -0600
++++ b/drivers/misc/mediatek/chargepump/dw8767_cv1/dw8767_driver.c	2026-11-29 21:25:31.410245595 -0600
+@@ -511,7 +511,9 @@
+ void dw8767_set_led_mode(int mode)
+ {
+     led_mode = mode;
++#if defined(CONFIG_LEDS_OPR_MODE_RECOVERY)
+     pwm_en = (mode == LED_MODE_CUST_BLS_PWM ? PWM_SET : I2C_SET);
++#endif
+     CPD_LOG("%s : %s\n",__func__,(mode!=LED_MODE_CUST_LCM)? "LED_MODE_CUST_BLS_PWM(5)":"LED_MODE_CUST_LCM(4)");
+ }
+ 
