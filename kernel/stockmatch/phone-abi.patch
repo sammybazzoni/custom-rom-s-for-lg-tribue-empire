@@ -1,0 +1,136 @@
+--- a/fs/seq_file.c	2026-11-29 22:18:41.080498813 -0600
++++ b/fs/seq_file.c	2026-11-29 22:18:41.124199024 -0600
+@@ -79,7 +79,9 @@
+ 	 * No refcounting: the lifetime of 'p' is constrained
+ 	 * to the lifetime of the file.
+ 	 */
+-	p->file = file;
++#ifdef CONFIG_USER_NS
++	p->user_ns = file->f_cred->user_ns;
++#endif
+ 
+ 	/*
+ 	 * Wrappers around seq_open(e.g. swaps_open) need to be
+--- a/include/linux/mm_types.h	2026-11-29 22:18:41.066615459 -0600
++++ b/include/linux/mm_types.h	2026-11-29 22:18:41.102377871 -0600
+@@ -347,7 +347,7 @@
+ struct mm_struct {
+ 	struct vm_area_struct *mmap;		/* list of VMAs */
+ 	struct rb_root mm_rb;
+-	u64 vmacache_seqnum;                   /* per-thread vmacache */
++	u32 vmacache_seqnum;                   /* per-thread vmacache */
+ #ifdef CONFIG_MMU
+ 	unsigned long (*get_unmapped_area) (struct file *filp,
+ 				unsigned long addr, unsigned long len,
+--- a/include/linux/sched.h	2026-11-29 22:18:41.062820690 -0600
++++ b/include/linux/sched.h	2026-11-29 22:18:41.097645810 -0600
+@@ -1467,7 +1467,7 @@
+ 	unsigned brk_randomized:1;
+ #endif
+ 	/* per-thread vma caching */
+-	u64 vmacache_seqnum;
++	u32 vmacache_seqnum;
+ 	struct vm_area_struct *vmacache[VMACACHE_SIZE];
+ #if defined(SPLIT_RSS_COUNTING)
+ 	struct task_rss_stat	rss_stat;
+--- a/include/linux/seq_file.h	2026-11-29 22:18:41.077122895 -0600
++++ b/include/linux/seq_file.h	2026-11-29 22:18:41.118061910 -0600
+@@ -7,10 +7,13 @@
+ #include <linux/mutex.h>
+ #include <linux/cpumask.h>
+ #include <linux/nodemask.h>
+-#include <linux/fs.h>
+-#include <linux/cred.h>
+ 
+ struct seq_operations;
++struct file;
++struct path;
++struct inode;
++struct dentry;
++struct user_namespace;
+ 
+ struct seq_file {
+ 	char *buf;
+@@ -24,7 +27,9 @@
+ 	struct mutex lock;
+ 	const struct seq_operations *op;
+ 	int poll_event;
+-	const struct file *file;
++#ifdef CONFIG_USER_NS
++	struct user_namespace *user_ns;
++#endif
+ 	void *private;
+ };
+ 
+@@ -146,7 +151,7 @@
+ static inline struct user_namespace *seq_user_ns(struct seq_file *seq)
+ {
+ #ifdef CONFIG_USER_NS
+-	return seq->file->f_cred->user_ns;
++	return seq->user_ns;
+ #else
+ 	extern struct user_namespace init_user_ns;
+ 	return &init_user_ns;
+--- a/include/linux/vmacache.h	2026-11-29 22:18:41.070136785 -0600
++++ b/include/linux/vmacache.h	2026-11-29 22:18:41.107827919 -0600
+@@ -25,9 +25,15 @@
+ 						  unsigned long end);
+ #endif
+ 
++extern void vmacache_flush_all(struct mm_struct *mm);
++
+ static inline void vmacache_invalidate(struct mm_struct *mm)
+ {
+ 	mm->vmacache_seqnum++;
++
++	/* deal with overflows */
++	if (unlikely(mm->vmacache_seqnum == 0))
++		vmacache_flush_all(mm);
+ }
+ 
+ #endif /* __LINUX_VMACACHE_H */
+--- a/kernel/resource.c	2026-11-29 22:19:11.491194567 -0600
++++ b/kernel/resource.c	2026-11-29 22:19:11.510825631 -0600
+@@ -112,12 +112,8 @@
+ 		if (p->parent == root)
+ 			break;
+ 
+-	if (file_ns_capable(m->file, &init_user_ns, CAP_SYS_ADMIN)) {
+-		start = r->start;
+-		end = r->end;
+-	} else {
+-		start = end = 0;
+-	}
++	start = r->start;
++	end = r->end;
+ 
+ 	seq_printf(m, "%*s%0*llx-%0*llx : %s\n",
+ 			depth * 2, "",
+--- a/mm/vmacache.c	2026-11-29 22:18:41.073723933 -0600
++++ b/mm/vmacache.c	2026-11-29 22:18:41.112992068 -0600
+@@ -6,6 +6,25 @@
+ #include <linux/vmacache.h>
+ 
+ /*
++ * Flush vma caches for threads that share a given mm.
++ */
++void vmacache_flush_all(struct mm_struct *mm)
++{
++	struct task_struct *g, *p;
++
++	/* Single threaded tasks need not walk the whole process list. */
++	if (atomic_read(&mm->mm_users) == 1)
++		return;
++
++	rcu_read_lock();
++	for_each_process_thread(g, p) {
++		if (mm == p->mm)
++			vmacache_flush(p);
++	}
++	rcu_read_unlock();
++}
++
++/*
+  * This task may be accessing a foreign mm via (for example)
+  * get_user_pages()->find_vma().  The vmacache is task-local and this
+  * task's vmacache pertains to a different mm (ie, its own).  There is

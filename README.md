@@ -15,6 +15,10 @@ Experiment with 64-bit binder (see [docs/los24.md](docs/los24.md); it does not r
 
     kernel/build.sh work los24
 
+Match the phone's kernel interfaces (**removes security fixes**, see [docs/stockmatch.md](docs/stockmatch.md)):
+
+    kernel/build.sh work stockmatch
+
 The script rebuilds from LG's V19e source on the `lg-source` branch. Keep that branch.
 
 ## Compare with your phone's kernel

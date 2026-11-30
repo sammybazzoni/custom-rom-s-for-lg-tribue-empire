@@ -4,3 +4,4 @@ work/
 /phone/
 /report/
 __pycache__/
+*.x509
